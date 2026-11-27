@@ -1,48 +1,132 @@
 ---
-name: skill-template
-description: A canonical QuantSkills skill template for authoring portable, catalog-contract v2 skill projects across Cursor, Claude Code, Codex, Hermes, and OpenClaw. Use when creating or migrating a QuantSkills skill repository.
+name: skill-spectral-clustering
+description: Select representative factors with train-only spectral clustering on a factor-similarity graph. Use
+  when an agent needs graph-based clusters that need not be linearly separable in the original factor embedding.
+  Do not silently accept a non-finite or degenerate affinity matrix; fail with explicit diagnostics.
 quantSkills:
   schema_version: 2.0.0
   organization: quantskills
   organization_url: https://github.com/quantskills
-  repository: skill-template
-  repository_url: https://github.com/quantskills/skill-template
+  repository: skill-spectral-clustering
+  repository_url: https://github.com/quantskills/skill-spectral-clustering
   project_type: skill
   license: GPL-3.0-only
-  maintainer: abgyjaguo
-  collection: infrastructure
-  catalog: {category: "10", subcategory: 10.skill-template}
-  workflow: {primary_stage: orchestration, workflow_stages: [orchestration]}
-  tags: [template, skill-authoring]
+  maintainer: X-Tech-group
+  collection: factor-research
+  catalog:
+    category: '02'
+    subcategory: 02.factor-selection
+  workflow:
+    primary_stage: factor-screening
+    workflow_stages:
+    - factor-screening
+    - evaluation
+  tags:
+  - factor-selection
+  - spectral-clustering
+  - affinity-graph
+  - representative-factor
   requires: []
-  summary_zh: 用于创建可移植 QuantSkills 技能项目的规范模板。
-  summary_en: Canonical template for portable QuantSkills skill projects.
+  summary_zh: 由训练期因子相似度构造 affinity graph 并执行谱聚类。
+  summary_en: Train-only spectral clustering from a factor-similarity affinity graph.
   status: active
   validation_level: runnable
   maintainer_type: community
-  platforms: [cursor, claude-code, codex, hermes, openclaw]
-  interface: {mode: not-applicable, reason: orchestration-only}
+  platforms:
+  - cursor
+  - claude-code
+  - codex
+  - hermes
+  - openclaw
+  interface:
+    mode: hybrid
+    envelope:
+      name: quantskills-envelope
+      version: 1.0.0
+    inputs: []
+    outputs:
+    - profile: ranked-factor-set
+      version: 1.0.0
+    adapters: []
 ---
+# Spectral Factor Clustering
 
-# QuantSkills Skill Template
+Select representative factors with train-only spectral clustering on a factor-similarity graph.
 
-Use this repository as the canonical starting point for a portable QuantSkills skill.
+## Use This Skill When
 
-## Authoring boundary
+- Use when an agent needs graph-based clusters that need not be linearly separable in the original factor embedding.
+- Do not silently accept a non-finite or degenerate affinity matrix; fail with explicit diagnostics.
+- Treat all outputs as quantitative research artifacts, not investment advice or production approval.
 
-- Keep secrets and private datasets out of the repository.
-- Cite upstream sources and preserve required licenses when adapting material.
-- For quantitative projects, disclose data sources, assumptions, parameters, limitations, risk boundaries, and research-only status. Never promise returns or present output as investment advice.
-- The root declaration describes this `skill-template` repository. A copy-ready factor-evaluation declaration is in `references/declaration-example.yml`.
+## Inputs
+
+- A schema-compatible factor panel with stable factor identifiers.
+- Optional market bars or labels when the declared factor-curve construction needs them.
+- Explicit Train/Valid/OOS boundaries, universe rules, method parameters, and output directory.
+
+Read `references/protocol.md` before preparing inputs or interpreting outputs.
+
+## Method Decisions
+
+- Convert the Train correlation distance into RBF affinity with a frozen gamma.
+- Freeze the cluster count and report graph diagnostics; select real representatives with 0.80 quality plus 0.20 centrality.
+
+## Workflow
+
+1. Validate the factor panel, candidate manifest, keys, finite values, and non-overlapping time boundaries.
+2. Freeze candidate identifiers, parameters, preprocessing, seed, and failure policy before computation.
+3. Fit preprocessing, similarities, distances, embeddings, or graphs on Train only.
+4. Run the declared method and record convergence, outliers, exclusions, and assignments.
+5. Select real candidate representatives with a deterministic score and tie-break.
+6. Freeze the ranked factor set before any OOS access.
+7. Use Valid only for a predeclared comparison; keep OOS diagnostic and non-confirmatory.
+
+## Output Contract
+
+- Emit a QuantSkills `quantskills-envelope` with profile `ranked-factor-set` version `1.0.0`.
+- Preserve a resolved configuration, candidate outcomes, method diagnostics, date boundaries, seed, and input/output SHA256 receipts.
+- Never silently drop failed factors, non-finite distances, degenerate affinities, outliers, or non-converged runs.
+
+## Research Invariants
+
+- Train may determine preprocessing, structure, clustering, and representatives.
+- Valid may be used only by a comparison or selection rule declared before it is read.
+- OOS data must not influence construction, tuning, selection, stopping, or method choice.
+- Every selected representative must be a traceable member of the original candidate pool.
+- Record data provenance, assumptions, limitations, and all deviations from the declared protocol.
+
+## Research Disclosure
+
+- Data source: use only public data, user-provided local data, or material the user has the right to use; record provenance.
+- Assumptions: document time semantics, universe construction, factor direction, missing-value handling, and label availability.
+- Parameters: persist every threshold, seed, split boundary, preprocessing option, and method setting.
+- Limitations: disclose sample dependence, instability, approximation, missingness, and any untested operating regime.
+- Risk boundary: outputs are research evidence only and are not investment advice, promised returns, or production approval.
+
+## Runnable Implementation
+
+Install dependencies with `python -m pip install -r requirements.txt` and run:
+
+```bash
+python scripts/run_spectral.py \
+  --curves /path/to/train_curves.csv \
+  --n-clusters 20 \
+  --gamma 1.0 \
+  --output-dir /path/to/output \
+  --train-start 2020-01-01 \
+  --train-end 2023-12-31
+```
+
+The CLI writes `ranked_factor_set.json` using the registered `ranked-factor-set` 1.0.0 profile together with method-specific audit artifacts. Generate synthetic smoke inputs from `examples/` and run `python -m pytest -q` before release.
 
 ## Optional qsh-form
 
-The `qsh-form` block below is an optional UI enhancement. It is independent of catalog data-interface compatibility; removing it keeps this template contract-valid.
-
 ```json qsh-form
-{"version":1,"task":{"placeholder":"Describe the research task","required":true},"fields":[],"prompt_template":"Handle this task: {{task}}. Attachments: {{#attachments}}"}
+{"version": 1, "task": {"placeholder": "Describe the Spectral Factor Clustering research task and attach the required local inputs", "required": true}, "fields": [], "prompt_template": "Handle this task: {{task}}. Attachments: {{#attachments}}"}
 ```
 
 ## References
 
-Use `references/source_boundary.md` for source boundaries.
+- `references/protocol.md`: input, temporal, output, and validation contract.
+- `references/source_boundary.md`: source, licensing, privacy, and research boundaries.
